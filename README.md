@@ -1,0 +1,156 @@
+# 🌿 CampoFoto — Guía de instalación y configuración
+
+## ¿Qué es CampoFoto?
+
+App web progresiva (PWA) para equipos de terreno. Permite subir fotos directamente a Google Drive desde Android, **preservando los metadatos GPS y EXIF completos** de cada foto. Funciona como app instalada (sin necesidad de tienda).
+
+---
+
+## PASO 1 — Configurar Google OAuth2 (gratuito)
+
+> Esto se hace una sola vez desde el computador. Toma ~10 minutos.
+
+### 1.1 Crear proyecto en Google Cloud
+1. Ve a [console.cloud.google.com](https://console.cloud.google.com)
+2. Clic en **"Seleccionar proyecto"** → **"Nuevo proyecto"**
+3. Nombre: `CampoFoto` → clic **Crear**
+
+### 1.2 Habilitar Google Drive API
+1. En el menú lateral: **APIs y servicios** → **Biblioteca**
+2. Busca `Google Drive API` → clic **Habilitar**
+
+### 1.3 Configurar pantalla de consentimiento OAuth
+1. **APIs y servicios** → **Pantalla de consentimiento de OAuth**
+2. Tipo de usuario: **Externo** → **Crear**
+3. Nombre de la app: `CampoFoto`
+4. Correo de soporte: tu correo
+5. Clic **Guardar y continuar** (en las siguientes pantallas, clic Guardar y continuar)
+6. En **Usuarios de prueba** → agrega los correos de tu equipo (mientras la app no esté verificada)
+
+### 1.4 Crear credenciales OAuth
+1. **APIs y servicios** → **Credenciales** → **+ Crear credenciales** → **ID de cliente OAuth**
+2. Tipo: **Aplicación web**
+3. Nombre: `CampoFoto Web`
+4. **Orígenes de JavaScript autorizados** → Agrega la URL donde desplegarás la app (ej: `https://tu-usuario.github.io`)
+5. Clic **Crear**
+6. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`)
+
+---
+
+## PASO 2 — Configurar la app
+
+Abre el archivo `js/app.js` y reemplaza en la línea de CONFIG:
+
+```javascript
+GOOGLE_CLIENT_ID: 'TU_CLIENT_ID.apps.googleusercontent.com',
+// Cambia por tu ID real, por ejemplo:
+GOOGLE_CLIENT_ID: '123456789-abcdefgh.apps.googleusercontent.com',
+```
+
+También puedes personalizar las cuadrillas:
+```javascript
+CUADRILLAS: [
+  { id: 'C1', nombre: 'Cuadrilla Norte', color: '#1a472a' },
+  { id: 'C2', nombre: 'Cuadrilla Sur',   color: '#1d4ed8' },
+  { id: 'C3', nombre: 'Cuadrilla Este',  color: '#9333ea' }
+],
+```
+
+---
+
+## PASO 3 — Publicar en GitHub Pages (gratis, con HTTPS)
+
+> Google OAuth requiere HTTPS. GitHub Pages lo da gratis.
+
+1. Crea cuenta en [github.com](https://github.com) si no tienes
+2. Crea un repositorio nuevo: **nombre: `campofoto`**, público
+3. Sube todos los archivos de esta carpeta al repositorio:
+   - Puedes usar la interfaz web: botón **Add file** → **Upload files**
+   - O con Git: `git init`, `git add .`, `git commit -m "inicial"`, `git push`
+4. Ve a **Settings** → **Pages** → Source: **main branch / root**
+5. Tu app estará en: `https://tu-usuario.github.io/campofoto`
+
+### Actualizar el Client ID de Google
+Vuelve a Google Cloud Console → Credenciales → tu cliente OAuth → agrega `https://tu-usuario.github.io` a los orígenes autorizados.
+
+---
+
+## PASO 4 — Instalar en Android (como APK)
+
+1. En el celular Android, abre Chrome
+2. Ve a `https://tu-usuario.github.io/campofoto`
+3. Chrome mostrará un banner **"Instalar CampoFoto"** → toca **Instalar**
+4. La app aparecerá en el inicio del celular igual que una app normal
+5. **Comparte el link a tus colegas** — ellos también pueden instalarla desde Chrome
+
+> Si no aparece el banner automáticamente:
+> Chrome → menú ⋮ → "Agregar a pantalla de inicio"
+
+---
+
+## Estructura de carpetas en Google Drive
+
+La app crea automáticamente:
+```
+CampoFoto/
+├── Cuadrilla 1/
+│   ├── 2025-05-29 — Inspección de terreno · Sector Norte/
+│   │   ├── DJI_0001.jpg
+│   │   ├── DJI_0002.jpg
+│   │   └── ...
+│   └── 2025-05-31 — Vuelo de drone · Km 45/
+│       └── ...
+├── Cuadrilla 2/
+│   └── ...
+└── Cuadrilla 3/
+    └── ...
+```
+
+---
+
+## ¿Qué pasa con el GPS y los metadatos?
+
+- Las fotos JPG de drone o cámara conservan **todos sus metadatos EXIF** incluyendo:
+  - Coordenadas GPS (latitud, longitud, altitud)
+  - Fecha y hora exacta de captura
+  - Modelo de cámara/drone
+  - Parámetros de exposición
+
+- La compresión usa Canvas del navegador + reinserción del bloque EXIF original
+- Los archivos RAW/DNG se suben sin comprimir (se preservan intactos)
+
+---
+
+## Reducción de tamaño esperada
+
+| Calidad | Reducción típica | Uso recomendado |
+|---------|-----------------|-----------------|
+| 95%     | ~15-25%         | Fotos críticas, pericial |
+| 82%     | ~45-60%         | **Recomendado** terreno general |
+| 70%     | ~65-75%         | Fotos de contexto, referencia |
+| 55%     | ~80-85%         | Solo documentación rápida |
+
+Con 200 fotos de drone (~15 MB c/u = 3 GB):
+- Sin compresión: 3 GB/semana × 3 cuadrillas = **9 GB/semana**
+- Con 82% calidad: ~1.4 GB/semana × 3 cuadrillas = **~4.2 GB/semana**
+
+Google Drive gratuito: 15 GB. Considera Google Workspace para más espacio.
+
+---
+
+## Preguntas frecuentes
+
+**¿Funciona sin internet?**
+La app carga sin internet (está en caché), pero necesitas conexión para subir a Drive.
+
+**¿Las fotos quedan en el teléfono también?**
+Sí, las fotos originales permanecen en el teléfono. La app solo sube copias.
+
+**¿Cualquier colega puede subir?**
+Sí, cada uno se autentica con su cuenta Google. Solo pueden subir y ver archivos creados por la app (permiso `drive.file`).
+
+**¿Puedo usar la misma carpeta de Drive entre todos?**
+Sí, si todos usan el mismo Client ID y autorizan el acceso, las carpetas se crean en el Drive del que sube.
+
+**El popup de Google no abre**
+Habilita ventanas emergentes en Chrome: chrome://settings/content/popups → permite el dominio de la app.
