@@ -9,7 +9,7 @@
 // ============================================================
 const CONFIG = {
   // Tu Google OAuth2 Client ID (desde Google Cloud Console)
-  GOOGLE_CLIENT_ID: 'TU_CLIENT_ID.apps.googleusercontent.com',
+  GOOGLE_CLIENT_ID: '494688973582-rqcavj2fjvdvjp2okkfj4nc7ta2q2qjj.apps.googleusercontent.com',
 
   // Nombre de la carpeta raíz en Drive
   ROOT_FOLDER: 'CampoFoto',
