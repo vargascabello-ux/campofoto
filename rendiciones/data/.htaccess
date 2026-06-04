@@ -1,4 +1,0 @@
-# Deny all direct web access to data directory
-Require all denied
-Order deny,allow
-Deny from all
