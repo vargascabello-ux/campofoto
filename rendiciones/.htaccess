@@ -1,0 +1,36 @@
+# Security headers and rules for Rendiciones app
+
+# Prevent directory listing
+Options -Indexes
+
+# Protect includes directory
+<FilesMatch "^includes/">
+    Require all denied
+</FilesMatch>
+
+# PHP security settings (if using Apache + mod_php)
+<IfModule mod_php8.c>
+    php_flag display_errors Off
+    php_value upload_max_filesize 12M
+    php_value post_max_size 14M
+    php_value max_execution_time 60
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag display_errors Off
+    php_value upload_max_filesize 12M
+    php_value post_max_size 14M
+    php_value max_execution_time 60
+</IfModule>
+
+# Cache static assets
+<FilesMatch "\.(css|js|png|jpg|gif|ico|woff2?)$">
+    Header set Cache-Control "max-age=86400, public"
+</FilesMatch>
+
+# Security headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-XSS-Protection "1; mode=block"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

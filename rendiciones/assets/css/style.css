@@ -1,0 +1,98 @@
+/* ==============================
+   Rendiciones · Urbanizate
+   Tema verde corporativo
+   ============================== */
+
+:root {
+  --verde-oscuro:  #1a472a;
+  --verde-medio:   #2d6a4f;
+  --verde-claro:   #52b788;
+  --verde-suave:   #d8f3dc;
+  --accent:        #40916c;
+}
+
+/* Bootstrap primary override */
+.bg-primary       { background-color: var(--verde-oscuro) !important; }
+.btn-primary      { background-color: var(--verde-oscuro); border-color: var(--verde-oscuro); }
+.btn-primary:hover { background-color: var(--verde-medio); border-color: var(--verde-medio); }
+.text-primary     { color: var(--verde-oscuro) !important; }
+.border-primary   { border-color: var(--verde-oscuro) !important; }
+.btn-outline-primary { color: var(--verde-oscuro); border-color: var(--verde-oscuro); }
+.btn-outline-primary:hover { background-color: var(--verde-oscuro); color: #fff; }
+a { color: var(--verde-medio); }
+a:hover { color: var(--verde-oscuro); }
+
+/* Body */
+body {
+  background-color: #f0f4f1;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Navbar */
+.navbar { box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.navbar-brand { font-size: 1.15rem; letter-spacing: .3px; }
+
+/* Main container */
+main.container { max-width: 1100px; }
+
+/* Cards */
+.card { border: none; border-radius: 10px; }
+.card-header { border-bottom: 1px solid rgba(0,0,0,.08); background: #fff; }
+.shadow-sm { box-shadow: 0 2px 12px rgba(0,0,0,.07) !important; }
+
+/* Stat cards (dashboard) */
+.stat-card { border-radius: 10px; border-left: 4px solid var(--verde-claro); }
+.stat-card .stat-number { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.stat-card .stat-label  { font-size: .78rem; text-transform: uppercase; letter-spacing: .5px; color: #666; margin-top: 4px; }
+
+/* Tables */
+.table thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .4px; color: #555; }
+.table-hover tbody tr:hover td { background-color: var(--verde-suave) !important; }
+
+/* Badges */
+.badge { font-weight: 500; font-size: .8em; padding: .35em .65em; }
+.bg-warning { color: #000 !important; }
+
+/* Breadcrumb */
+.breadcrumb { font-size: .88rem; }
+.breadcrumb-item a { text-decoration: none; color: var(--verde-medio); }
+
+/* Login & setup logo circle */
+.brand-logo-circle {
+  width: 72px; height: 72px;
+  background: var(--verde-oscuro);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2rem; color: #fff;
+}
+
+/* Alert */
+.alert { border-radius: 8px; }
+.alert-success { background: var(--verde-suave); border-color: var(--verde-claro); color: var(--verde-oscuro); }
+
+/* Buttons */
+.btn { border-radius: 7px; font-weight: 500; }
+.btn-sm { border-radius: 5px; }
+
+/* File input preview */
+#preview-container img { border-radius: 8px; border: 2px solid var(--verde-claro); }
+
+/* Form controls focus */
+.form-control:focus, .form-select:focus {
+  border-color: var(--verde-claro);
+  box-shadow: 0 0 0 .2rem rgba(82,183,136,.25);
+}
+
+/* Input group icon */
+.input-group-text { background: #f8f9fa; }
+
+/* Responsive table on mobile */
+@media (max-width: 576px) {
+  .stat-card .stat-number { font-size: 1.5rem; }
+  main.container { padding-left: 12px; padding-right: 12px; }
+}
+
+/* Print styles (for exportar_pdf.php) */
+@media print {
+  body { background: #fff !important; }
+}

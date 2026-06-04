@@ -1,0 +1,8 @@
+# SQLite database (sensitive data)
+data/rendiciones.db
+data/rendiciones.db-wal
+data/rendiciones.db-shm
+
+# Uploaded receipts (not tracked in git)
+data/uploads/*
+!data/uploads/.gitkeep
