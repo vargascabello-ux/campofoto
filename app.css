@@ -485,7 +485,7 @@ body {
 /* === TOAST === */
 .toast {
   position: fixed;
-  bottom: 90px;
+  bottom: 136px;
   left: 50%;
   transform: translateX(-50%) translateY(10px);
   background: #1a1a1a;
@@ -497,8 +497,8 @@ body {
   opacity: 0;
   transition: opacity 0.25s, transform 0.25s;
   pointer-events: none;
-  white-space: nowrap;
   z-index: 9999;
+  width: max-content;
   max-width: 90%;
   text-align: center;
 }
