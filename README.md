@@ -31,7 +31,9 @@ App web progresiva (PWA) para equipos de terreno. Permite subir fotos directamen
 1. **APIs y servicios** → **Credenciales** → **+ Crear credenciales** → **ID de cliente OAuth**
 2. Tipo: **Aplicación web**
 3. Nombre: `CampoFoto Web`
-4. **Orígenes de JavaScript autorizados** → Agrega la URL donde desplegarás la app (ej: `https://tu-usuario.github.io`)
+4. **Orígenes de JavaScript autorizados** → Agrega la dirección donde quedará publicada la app, **solo el dominio**: sin `/campofoto` y sin barra al final (ej: `https://tu-usuario.github.io`)
+   - Para este repositorio: `https://vargascabello-ux.github.io`
+   - No hace falta llenar «URIs de redireccionamiento autorizados»
 5. Clic **Crear**
 6. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`)
 
@@ -39,7 +41,7 @@ App web progresiva (PWA) para equipos de terreno. Permite subir fotos directamen
 
 ## PASO 2 — Configurar la app
 
-Abre el archivo `js/app.js` y reemplaza en la línea de CONFIG:
+Abre el archivo `app.js` (está en la raíz del repositorio) y reemplaza en la línea de CONFIG:
 
 ```javascript
 GOOGLE_CLIENT_ID: 'TU_CLIENT_ID.apps.googleusercontent.com',
@@ -67,8 +69,13 @@ CUADRILLAS: [
 3. Sube todos los archivos de esta carpeta al repositorio:
    - Puedes usar la interfaz web: botón **Add file** → **Upload files**
    - O con Git: `git init`, `git add .`, `git commit -m "inicial"`, `git push`
+   - Todos los archivos van **en la raíz del repositorio, sin subcarpetas** (`index.html`, `app.js`, `app.css`, `piexif.js`, `sw.js`, `manifest.json` y los dos íconos). Si quedan dentro de una carpeta, la app abre sin estilos y sin botones.
 4. Ve a **Settings** → **Pages** → Source: **main branch / root**
-5. Tu app estará en: `https://tu-usuario.github.io/campofoto`
+5. Tu app estará en: `https://tu-usuario.github.io/campofoto/`
+   - Para este repositorio: `https://vargascabello-ux.github.io/campofoto/`
+
+### Publicar un cambio
+Cada cambio que llega a la rama `main` se publica solo en 1 a 2 minutos. Los teléfonos lo reciben la próxima vez que abran la app con conexión; no hay que reinstalarla.
 
 ### Actualizar el Client ID de Google
 Vuelve a Google Cloud Console → Credenciales → tu cliente OAuth → agrega `https://tu-usuario.github.io` a los orígenes autorizados.
@@ -149,8 +156,15 @@ Sí, las fotos originales permanecen en el teléfono. La app solo sube copias.
 **¿Cualquier colega puede subir?**
 Sí, cada uno se autentica con su cuenta Google. Solo pueden subir y ver archivos creados por la app (permiso `drive.file`).
 
-**¿Puedo usar la misma carpeta de Drive entre todos?**
-Sí, si todos usan el mismo Client ID y autorizan el acceso, las carpetas se crean en el Drive del que sube.
+**¿Las fotos de todos quedan en una misma carpeta de Drive?**
+No. Cada persona sube a **su propio** Google Drive: la carpeta `CampoFoto` se crea en «Mi unidad» de la cuenta con la que inició sesión. Para tener todo junto hay dos caminos: que todas las cuadrillas inicien sesión en la app con una misma cuenta de Google, o que cada persona comparta su carpeta `CampoFoto` con quien las revisa.
 
 **El popup de Google no abre**
 Habilita ventanas emergentes en Chrome: chrome://settings/content/popups → permite el dominio de la app.
+
+**Google muestra «Acceso bloqueado» al iniciar sesión**
+- *Error 400 (`origin_mismatch` o `redirect_uri_mismatch`)*: la dirección de la app no está en **Orígenes de JavaScript autorizados** del cliente OAuth, o está mal escrita (paso 1.4: solo el dominio, sin `/campofoto` y sin barra final).
+- *Error 403 (`access_denied`)*: ese correo no está en **Usuarios de prueba** (paso 1.3).
+
+**La app avisa «Falta habilitar Google Drive API»**
+Falta el paso 1.2 en el mismo proyecto de Google Cloud del ID de cliente.
