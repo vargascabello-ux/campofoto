@@ -35,6 +35,7 @@ let state = {
   cuadrillaSeleccionada: null,
   files: [],
   accessToken: null,
+  tokenExpiresAt: 0,
   driveFolderUrl: '',
   uploadedCount: 0,
   totalOriginalBytes: 0,
@@ -320,7 +321,6 @@ async function compressWithExifPreserved(file, quality) {
     readerExif.onload = async (e1) => {
       const originalData = e1.target.result;
       const bytes = new Uint8Array(originalData);
-      const binaryStr = Array.from(bytes).map(b => String.fromCharCode(b)).join('');
 
       let exifBinary = null;
       let hasExif = false;
@@ -392,6 +392,8 @@ async function compressWithExifPreserved(file, quality) {
                 }
               }
 
+              normalizeExifOrientation(exifBinary);
+
               const merged = new Uint8Array(soi.length + exifBinary.length + (compBytes.length - restStart));
               merged.set(soi, 0);
               merged.set(exifBinary, soi.length);
@@ -415,60 +417,110 @@ async function compressWithExifPreserved(file, quality) {
   });
 }
 
+// El navegador endereza la foto al dibujarla en el canvas, así que la imagen
+// comprimida ya queda derecha. El EXIF copiado del original no debe pedir
+// girarla de nuevo: si no, las fotos de celular tomadas en vertical se ven
+// acostadas en Drive. Recibe el bloque APP1 completo (FFE1 + largo + "Exif").
+function normalizeExifOrientation(app1) {
+  try {
+    const tiff = 10;
+    const little = app1[tiff] === 0x49;
+    const u16 = o => little ? app1[o] | (app1[o + 1] << 8) : (app1[o] << 8) | app1[o + 1];
+    const u32 = o => (little
+      ? app1[o] | (app1[o + 1] << 8) | (app1[o + 2] << 16) | (app1[o + 3] << 24)
+      : (app1[o] << 24) | (app1[o + 1] << 16) | (app1[o + 2] << 8) | app1[o + 3]) >>> 0;
+
+    const ifd0 = tiff + u32(tiff + 4);
+    if (ifd0 + 2 > app1.length) return;
+    const count = u16(ifd0);
+    const next = ifd0 + 2 + count * 12;
+    if (next + 4 > app1.length) return;
+
+    for (let i = 0; i < count; i++) {
+      const entry = ifd0 + 2 + i * 12;
+      if (u16(entry) !== 0x0112 || u16(entry + 2) !== 3) continue;
+      if (u16(entry + 8) <= 1) return; // ya indica "derecha"
+      app1[entry + 8] = little ? 1 : 0;
+      app1[entry + 9] = little ? 0 : 1;
+      // La miniatura incrustada sigue acostada: se desenlaza para que ningún
+      // visor la use en vez de la imagen
+      app1.fill(0, next, next + 4);
+      return;
+    }
+  } catch (e) {}
+}
+
 // ============================================================
 // GOOGLE DRIVE - AUTENTICACIÓN
 // ============================================================
-async function getGoogleToken() {
+// Inicio de sesión con Google Identity Services (el script "gsi/client" que
+// carga index.html). Solo necesita que la dirección de la app esté en
+// "Orígenes de JavaScript autorizados" del cliente OAuth (README, paso 1.4).
+const AUTH_ERRORS = {
+  popup_failed_to_open: 'Habilita las ventanas emergentes para entrar con Google',
+  popup_closed: 'Inicio de sesión cancelado',
+  access_denied: 'No se autorizó el acceso a Google Drive',
+  timeout: 'Google no respondió. Intenta de nuevo.'
+};
+
+let tokenClient = null;
+let pendingAuth = null;
+
+function authErrorMessage(code) {
+  return AUTH_ERRORS[code] || ('Google no autorizó el acceso' + (code ? ' (' + code + ')' : ''));
+}
+
+function settleAuth(result) {
+  const settle = pendingAuth;
+  pendingAuth = null;
+  if (settle) settle(result);
+}
+
+// Devuelve { token } o { error: 'mensaje para mostrar' }.
+// Debe llamarse directo desde el toque del botón: Google abre una ventana
+// y el navegador la bloquea si no viene de una acción del usuario.
+function getGoogleToken() {
   const clientId = CONFIG.GOOGLE_CLIENT_ID;
 
   if (clientId === 'TU_CLIENT_ID.apps.googleusercontent.com') {
-    showToast('⚠️ Configura tu Google Client ID en js/app.js');
-    return null;
+    return Promise.resolve({ error: '⚠️ Configura tu Google Client ID en app.js' });
   }
 
-  return new Promise((resolve) => {
-    const redirectUri = encodeURIComponent(window.location.origin + window.location.pathname);
-    const scope = encodeURIComponent(CONFIG.DRIVE_SCOPE);
-    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth` +
-      `?client_id=${clientId}` +
-      `&redirect_uri=${redirectUri}` +
-      `&response_type=token` +
-      `&scope=${scope}` +
-      `&include_granted_scopes=true`;
+  // El permiso de Google dura cerca de una hora: se reutiliza mientras siga vigente
+  if (state.accessToken && Date.now() < state.tokenExpiresAt - 60000) {
+    return Promise.resolve({ token: state.accessToken });
+  }
 
-    const popup = window.open(authUrl, 'google-auth', 'width=500,height=600,left=100,top=100');
+  if (!window.google || !google.accounts || !google.accounts.oauth2) {
+    return Promise.resolve({ error: 'No cargó el acceso de Google. Revisa tu conexión.' });
+  }
 
-    if (!popup) {
-      showToast('Habilita ventanas emergentes para autenticarte');
-      resolve(null);
-      return;
+  if (!tokenClient) {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: CONFIG.DRIVE_SCOPE,
+      callback: resp => {
+        if (resp && resp.access_token) {
+          state.accessToken = resp.access_token;
+          state.tokenExpiresAt = Date.now() + (parseInt(resp.expires_in, 10) || 3600) * 1000;
+          settleAuth({ token: resp.access_token });
+        } else {
+          settleAuth({ error: authErrorMessage(resp && resp.error) });
+        }
+      },
+      error_callback: err => settleAuth({ error: authErrorMessage(err && err.type) })
+    });
+  }
+
+  return new Promise(resolve => {
+    const timer = setTimeout(() => settleAuth({ error: AUTH_ERRORS.timeout }), 5 * 60 * 1000);
+    pendingAuth = result => { clearTimeout(timer); resolve(result); };
+    try {
+      tokenClient.requestAccessToken();
+    } catch (err) {
+      console.error('Error al abrir Google:', err);
+      settleAuth({ error: authErrorMessage() });
     }
-
-    const timer = setInterval(() => {
-      try {
-        const url = popup.location.href;
-        if (url && url.includes('access_token')) {
-          const hash = popup.location.hash.substring(1);
-          const params = new URLSearchParams(hash);
-          const token = params.get('access_token');
-          clearInterval(timer);
-          popup.close();
-          resolve(token);
-        }
-        if (popup.closed) {
-          clearInterval(timer);
-          resolve(null);
-        }
-      } catch(e) {
-        // Cross-origin, esperar...
-      }
-    }, 500);
-
-    setTimeout(() => {
-      clearInterval(timer);
-      if (!popup.closed) popup.close();
-      resolve(null);
-    }, 120000);
   });
 }
 
@@ -483,11 +535,31 @@ async function driveRequest(url, options) {
       ...(options.headers || {})
     }
   });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error('Drive API error: ' + res.status + ' ' + err);
-  }
+  if (!res.ok) throw await driveError(res);
   return res.json();
+}
+
+// Error de Drive con el código HTTP y el motivo que informa Google
+async function driveError(res) {
+  const text = await res.text().catch(() => '');
+  const err = new Error('Drive API error: ' + res.status + ' ' + text);
+  err.status = res.status;
+  try {
+    const first = JSON.parse(text).error.errors[0];
+    err.reason = (first && first.reason) || '';
+  } catch (e) {
+    err.reason = '';
+  }
+  return err;
+}
+
+function uploadErrorMessage(err) {
+  if (!navigator.onLine) return 'Sin conexión. Intenta cuando tengas señal.';
+  if (err.reason === 'accessNotConfigured') return 'Falta habilitar Google Drive API (README, paso 1.2)';
+  if (err.reason === 'storageQuotaExceeded') return 'El Google Drive está lleno. Libera espacio.';
+  if (err.status === 401) return 'La sesión de Google venció. Toca Subir de nuevo.';
+  if (err.status) return 'Google Drive rechazó la subida (error ' + err.status + ')';
+  return 'Error al subir. Verifica tu conexión.';
 }
 
 async function findOrCreateFolder(name, parentId) {
@@ -526,7 +598,7 @@ async function uploadFile(blob, fileName, folderId) {
       body: form
     }
   );
-  if (!res.ok) throw new Error('Upload failed: ' + res.status);
+  if (!res.ok) throw await driveError(res);
   return res.json();
 }
 
@@ -546,16 +618,16 @@ async function startUpload() {
   document.getElementById('btn-upload').disabled = true;
   state.isUploading = true;
 
-  const token = await getGoogleToken();
-  if (!token) {
+  const auth = await getGoogleToken();
+  if (!auth.token) {
     setProgress(0, '');
     document.getElementById('progress-area').style.display = 'none';
     document.getElementById('btn-upload').disabled = false;
     state.isUploading = false;
-    showToast('Autenticación cancelada');
+    showToast(auth.error);
     return;
   }
-  state.accessToken = token;
+  state.accessToken = auth.token;
 
   try {
     // Estructura: CampoFoto / Cuadrilla X / YYYY-MM-DD — Actividad
@@ -563,7 +635,7 @@ async function startUpload() {
     const cuadrilla = CONFIG.CUADRILLAS.find(c => c.id === state.cuadrillaSeleccionada);
     const actividad = document.getElementById('sel-actividad').value;
     const sector = document.getElementById('inp-sector').value;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateString();
     const folderName = today + ' — ' + actividad + (sector ? ' · ' + sector : '');
 
     const rootId = await findOrCreateFolder(CONFIG.ROOT_FOLDER, 'root');
@@ -608,7 +680,12 @@ async function startUpload() {
 
   } catch(err) {
     console.error('Error en subida:', err);
-    showToast('Error al subir. Verifica tu conexión.');
+    // Si Google rechazó el permiso, el próximo intento pide uno nuevo
+    if (err.status === 401 || err.status === 403) {
+      state.accessToken = null;
+      state.tokenExpiresAt = 0;
+    }
+    showToast(uploadErrorMessage(err));
     setProgress(0, '');
     document.getElementById('progress-area').style.display = 'none';
     document.getElementById('btn-upload').disabled = false;
@@ -627,7 +704,7 @@ function setProgress(pct, text) {
 function showDoneScreen() {
   const cuadrilla = CONFIG.CUADRILLAS.find(c => c.id === state.cuadrillaSeleccionada);
   const actividad = document.getElementById('sel-actividad').value;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateString();
 
   document.getElementById('done-sub').textContent =
     cuadrilla.nombre + ' · ' + actividad + ' · ' + today;
@@ -719,6 +796,15 @@ function goBack(to) { goTo(to); }
 // ============================================================
 // UTILIDADES
 // ============================================================
+// Fecha del teléfono (AAAA-MM-DD). toISOString() entrega la fecha UTC, que
+// en Chile ya es "mañana" desde las 20:00 o 21:00.
+function localDateString() {
+  const d = new Date();
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
 function formatBytes(bytes) {
   if (bytes === 0) return '0 B';
   if (bytes < 1024) return bytes + ' B';
